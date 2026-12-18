@@ -1,0 +1,124 @@
+name: Release
+
+# Push a tag like v1.2.0, or run manually with a version, to build the game and
+# publish one GitHub release per platform (v1.2.0-windows, -linux, -macos).
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version without the v, e.g. 1.2.0'
+        required: true
+
+env:
+  GODOT_VERSION: '4.8'
+  GODOT_CHANNEL: stable
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot
+        run: |
+          set -eu
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-${GODOT_CHANNEL}"
+          curl -fsSL -o "$RUNNER_TEMP/godot.zip" "$base/Godot_v${GODOT_VERSION}-${GODOT_CHANNEL}_linux.x86_64.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          ln -s "$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}-${GODOT_CHANNEL}_linux.x86_64" /usr/local/bin/godot
+      - name: Import and test
+        run: |
+          godot --headless --path . --import || true
+          godot --headless --path . -s res://tests/run_tests.gd
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows
+            label: Windows x86_64
+            preset: Windows
+            out: build/windows/LabyrinthHunter.exe
+            asset: windows-x86_64
+            note: 'Unzip and run LabyrinthHunter.exe. Windows SmartScreen may warn because the build is unsigned.'
+          - platform: linux
+            label: Linux x86_64
+            preset: Linux
+            out: build/linux/LabyrinthHunter.x86_64
+            asset: linux-x86_64
+            note: 'Unzip, then run: chmod +x LabyrinthHunter.x86_64 && ./LabyrinthHunter.x86_64'
+          - platform: macos
+            label: macOS universal
+            preset: macOS
+            out: build/macos/LabyrinthHunter.zip
+            asset: macos-universal
+            note: 'Unzip and open the app. It is ad-hoc signed and not notarized, so right-click > Open on first launch (or run xattr -cr on the app).'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Work out version
+        id: v
+        run: |
+          if [ "${{ github.event_name }}" = workflow_dispatch ]; then
+            v="${{ inputs.version }}"
+          else
+            v="${GITHUB_REF_NAME#v}"
+          fi
+          v="${v#v}"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Install Godot and export templates
+        run: |
+          set -eu
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-${GODOT_CHANNEL}"
+          curl -fsSL -o "$RUNNER_TEMP/godot.zip" "$base/Godot_v${GODOT_VERSION}-${GODOT_CHANNEL}_linux.x86_64.zip"
+          curl -fsSL -o "$RUNNER_TEMP/templates.tpz" "$base/Godot_v${GODOT_VERSION}-${GODOT_CHANNEL}_export_templates.tpz"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          ln -s "$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}-${GODOT_CHANNEL}_linux.x86_64" /usr/local/bin/godot
+          tdir="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_CHANNEL}"
+          mkdir -p "$tdir" "$RUNNER_TEMP/tpl"
+          unzip -q "$RUNNER_TEMP/templates.tpz" -d "$RUNNER_TEMP/tpl"
+          mv "$RUNNER_TEMP"/tpl/templates/* "$tdir/"
+
+      - name: Export
+        run: |
+          set -eu
+          mkdir -p "$(dirname '${{ matrix.out }}')"
+          touch build/.gdignore
+          godot --headless --path . --import || true
+          godot --headless --path . --export-release '${{ matrix.preset }}' '${{ matrix.out }}'
+          test -s '${{ matrix.out }}'
+
+      - name: Package
+        id: pkg
+        run: |
+          set -eu
+          zip="labyrinth-hunter-${{ steps.v.outputs.version }}-${{ matrix.asset }}.zip"
+          if [ '${{ matrix.platform }}' = macos ]; then
+            cp '${{ matrix.out }}' "$zip"
+          else
+            mkdir stage
+            cp '${{ matrix.out }}' LICENSE stage/
+            (cd stage && zip -q -9 "../$zip" *)
+          fi
+          echo "zip=$zip" >> "$GITHUB_OUTPUT"
+          echo "sha=$(sha256sum "$zip" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v='${{ steps.v.outputs.version }}'
+          tag="v$v-${{ matrix.platform }}"
+          notes="Labyrinth Hunter $v for ${{ matrix.label }}. ${{ matrix.note }} SHA-256: \`${{ steps.pkg.outputs.sha }}\`"
+          gh release create "$tag" '${{ steps.pkg.outputs.zip }}' \
+            --target "$GITHUB_SHA" \
+            --title "Labyrinth Hunter $v (${{ matrix.label }})" \
+            --notes "$notes"
