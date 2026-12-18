@@ -3,6 +3,16 @@
 Find the way out of a random labyrinth while the Giant hunts you by sight,
 sound and smell. Built with Godot 4.8 (standard, no .NET), Compatibility renderer.
 
+![Start screen](docs/screenshots/start.png)
+
+| | |
+|---|---|
+| ![The maze from above](docs/screenshots/overhead.png) | ![Inside a corridor](docs/screenshots/corridor.png) |
+| The opening flight over the maze | Walking the corridors |
+
+![The Giant, taller than the walls](docs/screenshots/giant.png)
+
+
 ## Controls
 
 | Key | Action |
@@ -52,6 +62,14 @@ sh tools/package_web.sh
 ```
 
 Runs the tests, exports, checks that no development files slipped in, and writes `dist/labyrinth-hunter-web-YYYYMMDD.zip` with a `.sha256` file. The zip holds the site plus `DEPLOY.txt` (hosting requirements).
+
+### Screenshots
+
+```sh
+$GODOT --path . -s res://tools/take_screenshots.gd   # needs a window, not --headless
+```
+
+Rewrites `docs/screenshots/` with a fixed maze seed.
 
 ## Art
 
