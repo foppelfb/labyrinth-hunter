@@ -1,0 +1,44 @@
+LABYRINTH HUNTER - web build
+============================
+
+This folder is a static website. Upload ALL of it, keeping the files together,
+to any static host (GitHub Pages, Netlify, itch.io "HTML", Cloudflare Pages,
+S3 + CDN, nginx, Apache). No server code is needed.
+
+Files
+  index.html        the page to open
+  index.js          engine loader
+  index.wasm        the engine (about 32 MB)
+  index.pck         the game's data (about 50 MB)
+  index.*.js/png    audio worklets and icons
+
+Requirements
+  * HTTPS (or http://localhost). Browsers only allow mouse capture and the
+    audio engine on secure pages.
+  * The server must send .wasm as  application/wasm  (most hosts do).
+  * Turn on gzip or brotli compression for .wasm, .js and .pck. It cuts the
+    download to roughly a third. Hosts like Netlify, GitHub Pages and
+    Cloudflare do this automatically.
+  * No special headers are needed: this build is single-threaded and does not
+    use SharedArrayBuffer.
+
+Itch.io
+  Zip this folder's contents (index.html at the top level), upload it as
+  "HTML", tick "This file will be played in the browser", and set the viewport
+  to 1280 x 720 (or enable fullscreen).
+
+Embedding in another page
+  <iframe src="https://YOUR-HOST/labyrinth-hunter/" width="1280" height="720"
+          allow="fullscreen; autoplay; pointer-lock" allowfullscreen></iframe>
+
+Caching
+  The file names do not change between builds. If you publish an update, tell
+  the host/CDN to revalidate, or upload to a new folder, so players do not get
+  a mix of old and new files.
+
+Try it locally
+  python3 -m http.server 8000 --bind 127.0.0.1
+  then open http://localhost:8000
+
+Known limits
+  Tested in Chrome. Safari and Firefox have not been checked.

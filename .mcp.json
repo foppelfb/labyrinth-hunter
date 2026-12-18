@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "godot-mcp": {
+      "command": "node",
+      "args": [
+        "/Users/frank/Lab/godot-mcp/dist/index.js",
+        "--project",
+        "/Users/frank/Lab/Labyrinth-Hunter"
+      ]
+    }
+  }
+}

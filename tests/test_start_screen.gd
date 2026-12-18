@@ -1,0 +1,53 @@
+extends "res://tests/test_case.gd"
+
+const GameScript := preload("res://scripts/game.gd")
+
+
+func _key(code: Key) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = code
+	event.pressed = true
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func _fresh_game():
+	GameScript.seen_start = false
+	var game = GameScript.new()
+	game.seed_value = 3
+	game.input_override = Vector2(0, -1)
+	tree.root.add_child(game)
+	await ticks(3)
+	return game
+
+
+func test_start_screen_holds_everything_until_started() -> void:
+	var game = await _fresh_game()
+	var giant_at: Vector3 = game.giant.position
+	check(game.waiting_to_start and game.hud._start.visible, "no start screen")
+	check(game.flyover.current and not game.flyover.active, "not hovering overhead")
+	game._process(10.0)
+	await ticks(10)
+	check(game.waiting_to_start and game.player.moving == false and game.giant.position == giant_at, "game ran behind it")
+	game.begin()
+	check(not game.waiting_to_start and not game.hud._start.visible and game.flyover.active, "did not start")
+	GameScript.seen_start = true
+
+
+func test_enter_and_space_start_it_and_a_new_maze_skips_it() -> void:
+	for code in [KEY_ENTER, KEY_SPACE]:
+		var game = await _fresh_game()
+		_key(code)
+		check(not game.waiting_to_start and game.flyover.active, "key %s did not start" % OS.get_keycode_string(code))
+		game.free()
+	var again = GameScript.new()
+	again.seed_value = 4
+	tree.root.add_child(again)
+	await ticks(2)
+	check(not again.waiting_to_start and again.flyover.active, "start screen shown again")
+
+
+func test_start_screen_explains_the_game() -> void:
+	var text: String = load("res://scripts/start_screen.gd").TEXT
+	for word in ["Giant", "exit", "W A S D", "Shift", "[b]E[/b]", "archway", "outer wall", "Q"]:
+		check(text.contains(word), "start screen lacks '%s'" % word)

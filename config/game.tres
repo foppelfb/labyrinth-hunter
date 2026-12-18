@@ -1,0 +1,7 @@
+[gd_resource type="Resource" format=3 uid="uid://ccm6hr3hxul1i"]
+
+[ext_resource type="Script" uid="uid://gg1mdoxn6qab" path="res://scripts/game_config.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+wall_height = 3.0

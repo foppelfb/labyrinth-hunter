@@ -1,0 +1,63 @@
+# Labyrinth Hunter
+
+Find the way out of a random labyrinth while the Giant hunts you by sight,
+sound and smell. Built with Godot 4.8 (standard, no .NET), Compatibility renderer.
+
+## Controls
+
+| Key | Action |
+|---|---|
+| Enter / Start button | Leave the start screen |
+| Click | Capture the mouse |
+| Mouse | Look around |
+| W A S D / arrow keys | Walk |
+| Shift | Run (faster than the Giant, but loud) |
+| Left mouse button (hold) | Paint the wall or floor |
+| E | Open a magic door in the wall ahead (3 per game, stays open once placed); the top left shows how many are left |
+| Q | Light a beacon: a pillar of light marks the exit for 8 s (3 per game) |
+| Space | Skip the opening flight |
+| R | New maze after winning or dying |
+| F3 | Debug view: Giant state, noise, scent |
+| Esc | Release the mouse |
+
+## Run and test
+
+```sh
+GODOT=/Applications/Godot.app/Contents/MacOS/Godot
+$GODOT --path .                                              # play
+$GODOT --headless --path . --import                          # once, after a fresh checkout
+$GODOT --headless --path . -s res://tests/run_tests.gd       # all tests
+$GODOT --headless --path . -s res://tests/run_tests.gd -- --only=maze
+```
+
+`-- --fail-sample` adds a failing test, to check that the runner exits non-zero.
+
+## Build
+
+Needs the 4.8 export templates.
+
+```sh
+mkdir -p build/web build/macos && touch build/.gdignore
+$GODOT --headless --path . --export-release Web build/web/index.html
+$GODOT --headless --path . --export-release macOS build/macos/LabyrinthHunter.zip
+python3 -m http.server 8000 --bind 127.0.0.1 --directory build/web   # then open http://localhost:8000
+```
+
+The macOS build is ad-hoc signed and not notarized.
+
+### Package the web version for upload
+
+```sh
+sh tools/package_web.sh
+```
+
+Runs the tests, exports, checks that no development files slipped in, and writes `dist/labyrinth-hunter-web-YYYYMMDD.zip` with a `.sha256` file. The zip holds the site plus `DEPLOY.txt` (hosting requirements).
+
+## Art
+
+Textures are CC0, see `textures/SOURCES.md`. To give the Giant a real model, see `models/README.md`.
+
+## Tuning
+
+All sizes, speeds and ranges are in `config/game.tres` (open it in the editor).
+Keep walk speed < Giant speed < run speed.

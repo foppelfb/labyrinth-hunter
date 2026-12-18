@@ -1,0 +1,6 @@
+.godot/
+build/
+dist/
+.DS_Store
+*.zip
+models/originals/
