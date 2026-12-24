@@ -1,15 +1,46 @@
 extends "res://tests/test_case.gd"
 
 
-func test_is_a_tree_with_every_cell_reachable() -> void:
+func _links(maze) -> int:
+	var total := 0
+	for y in 15:
+		for x in 15:
+			total += maze.neighbors(Vector2i(x, y)).size()
+	return total / 2
+
+
+func _make(seed_value: int, loops: float, rooms: int, style: String):
+	return Maze.new(15, 15, 4.0, 3.5, 0.3, seed_value, loops, rooms, style)
+
+
+func test_every_style_is_a_tree_before_loops_and_rooms() -> void:
+	for style in Maze.STYLES:
+		for seed_value in 10:
+			var maze = _make(seed_value, 0.0, 0, style)
+			check(_links(maze) == 15 * 15 - 1, "not a tree: %s %d" % [style, seed_value])
+			for y in 15:
+				for x in 15:
+					check(not maze.cell_path(maze.start, Vector2i(x, y)).is_empty(), "unreachable: " + style)
+
+
+func test_loops_and_rooms_open_more_ways() -> void:
+	for style in Maze.STYLES:
+		check(_links(_make(1, 0.5, 0, style)) > 15 * 15 - 1, "no loops: " + style)
+	var seen_rooms := {}
 	for seed_value in 30:
 		var maze = make_maze(seed_value)
-		var links := 0
-		for y in 15:
-			for x in 15:
-				links += maze.neighbors(Vector2i(x, y)).size()
-				check(not maze.cell_path(maze.start, Vector2i(x, y)).is_empty(), "unreachable cell")
-		check(links / 2 == 15 * 15 - 1, "not a tree, seed %d" % seed_value)
+		seen_rooms[maze.rooms.size()] = true
+		for room: Rect2i in maze.rooms:
+			var a: Vector2i = room.position
+			check(maze.open_between(a, a + Vector2i.ONE), "wall inside a room")
+	check(seen_rooms.has(0) and seen_rooms.size() > 2, "room count does not vary")
+
+
+func test_every_style_turns_up() -> void:
+	var seen := {}
+	for seed_value in 60:
+		seen[make_maze(seed_value).style] = true
+	check(seen.size() == Maze.STYLES.size(), "styles seen: %s" % [seen.keys()])
 
 
 func test_start_and_exit_are_on_opposite_edges() -> void:

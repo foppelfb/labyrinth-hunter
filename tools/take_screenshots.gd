@@ -86,7 +86,7 @@ func _giant() -> void:
 				if m.in_bounds(c) and m.linked(a, b) and m.linked(b, c):
 					game.player.position = m.center(a)
 					game.player.rotation.y = atan2(-d.x, -d.y)
-					game.player.camera.rotation.x = 0.7
+					game.player.camera.rotation.x = 0.4
 					game.giant.position = m.center(c)
 					game.giant.look_at(m.center(a) * Vector3(1, 0, 1) + Vector3(0, game.giant.position.y, 0), Vector3.UP)
 					await _save("giant")

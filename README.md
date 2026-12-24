@@ -77,5 +77,8 @@ Textures are CC0, see `textures/SOURCES.md`. To give the Giant a real model, see
 
 ## Tuning
 
+Each maze uses a random style (winding, branchy, mixed, patchwork or halls), with
+loops (`loop_share`) and open rooms (`max_rooms`). F3 shows which one you are in.
+
 All sizes, speeds and ranges are in `config/game.tres` (open it in the editor).
 Keep walk speed < Giant speed < run speed.

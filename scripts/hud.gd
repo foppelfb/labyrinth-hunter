@@ -123,9 +123,9 @@ func _refresh_debug() -> void:
 	if game.player.moving:
 		noise = game.config.run_noise_range if game.player.running else game.config.walk_noise_range
 	var gap: float = game.giant.position.distance_to(game.player.position)
-	_debug.text = "Giant: %s  distance %.0f m\nsees %s  hears %s\nyour noise %.0f m  scent points %d\nseed %d  fps %d" % [
+	_debug.text = "Giant: %s  distance %.0f m\nsees %s  hears %s\nyour noise %.0f m  scent points %d\nseed %d (%s, %d rooms)  fps %d" % [
 		game.Brain.State.keys()[brain.state], gap, game.sees, game.hears, noise,
-		game.scent.points.size(), game.seed_value, Engine.get_frames_per_second()]
+		game.scent.points.size(), game.seed_value, game.maze.style, game.maze.rooms.size(), Engine.get_frames_per_second()]
 	var points: Array = game.scent.points
 	var multi := _markers.multimesh
 	multi.instance_count = points.size() + 1

@@ -25,7 +25,7 @@ func test_sight_clear_blocked_and_over_a_wall() -> void:
 
 
 func test_noise_ranges() -> void:
-	var at := Vector3(20, 0, 0)  # between walking (10) and running (28) range
+	var at := Vector3(20, 0, 0)  # between walking (15) and running (40) range
 	check(Senses.can_hear(Vector3.ZERO, at, true, true, Config), "running not heard")
 	check(not Senses.can_hear(Vector3.ZERO, at, true, false, Config), "walking heard")
 	check(not Senses.can_hear(Vector3.ZERO, Vector3(1, 0, 0), false, false, Config), "standing heard")

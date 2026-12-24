@@ -2,6 +2,7 @@ extends RefCounted
 ## The grid is the single source of truth: walls, sight and the Giant's
 ## path graph are all derived from it.
 
+const STYLES: Array[String] = ["winding", "branchy", "mixed", "patchwork", "halls"]
 const DIRS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 
 class Wall:
@@ -16,12 +17,15 @@ var cell_size: float
 var seed_value: int
 var start: Vector2i
 var exit: Vector2i
+var style: String
+var rooms: Array[Rect2i] = []
 var walls: Array[Wall] = []
 var _links := {}  # Vector2i -> Array[Vector2i]
 var _astar := AStar2D.new()
 
 
-func _init(p_width: int, p_height: int, p_cell: float, p_wall_height: float, p_thickness: float, p_seed: int) -> void:
+func _init(p_width: int, p_height: int, p_cell: float, p_wall_height: float, p_thickness: float, p_seed: int,
+		p_loops := 0.5, p_max_rooms := 4, p_style := "") -> void:
 	width = p_width
 	height = p_height
 	cell_size = p_cell
@@ -30,33 +34,138 @@ func _init(p_width: int, p_height: int, p_cell: float, p_wall_height: float, p_t
 	rng.seed = p_seed
 	start = Vector2i(rng.randi_range(0, width - 1), height - 1)
 	exit = Vector2i(rng.randi_range(0, width - 1), 0)
+	style = STYLES[rng.randi_range(0, STYLES.size() - 1)]
+	if p_style != "":
+		style = p_style
 	_carve(rng)
+	_add_loops(rng, p_loops * rng.randf_range(0.4, 1.0))
+	_add_rooms(rng, rng.randi_range(0, p_max_rooms))
 	_build_graph()
 	_build_walls(p_wall_height, p_thickness)
 
 
-## Randomized depth-first search: a spanning tree, so exactly one path.
+## One of STYLES lays out a spanning tree; loops and rooms are then opened in it.
 func _carve(rng: RandomNumberGenerator) -> void:
 	for y in height:
 		for x in width:
 			_links[Vector2i(x, y)] = []
+	match style:
+		"winding":
+			_grow(rng, 1.0)  # long twisting corridors
+		"branchy":
+			_grow(rng, 0.0)  # many short dead ends
+		"mixed":
+			_grow(rng, 0.5)
+		"patchwork":
+			_patchwork(rng)
+		"halls":
+			_divide(rng, Rect2i(0, 0, width, height))  # long straight walls
+
+
+## Growing tree: extend from the newest cell (with chance `newest`) or a random one.
+func _grow(rng: RandomNumberGenerator, newest: float) -> void:
 	var seen := {start: true}
-	var stack: Array[Vector2i] = [start]
-	while not stack.is_empty():
-		var cell: Vector2i = stack.back()
+	var active: Array[Vector2i] = [start]
+	while not active.is_empty():
+		var i := active.size() - 1 if rng.randf() < newest else rng.randi_range(0, active.size() - 1)
+		var cell := active[i]
 		var options: Array[Vector2i] = []
 		for d in DIRS:
 			var n := cell + d
 			if in_bounds(n) and not seen.has(n):
 				options.append(n)
 		if options.is_empty():
-			stack.pop_back()
+			active.remove_at(i)
 			continue
 		var next := options[rng.randi_range(0, options.size() - 1)]
-		_links[cell].append(next)
-		_links[next].append(cell)
+		_link(cell, next)
 		seen[next] = true
-		stack.append(next)
+		active.append(next)
+
+
+## Kruskal: join neighbours in random order unless they are already connected.
+func _patchwork(rng: RandomNumberGenerator) -> void:
+	var edges: Array = []
+	for cell: Vector2i in _links:
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(0, 1)]:
+			if in_bounds(cell + d):
+				edges.append([cell, cell + d])
+	var group := {}
+	for cell: Vector2i in _links:
+		group[cell] = cell
+	var find := func(cell: Vector2i) -> Vector2i:
+		while group[cell] != cell:
+			group[cell] = group[group[cell]]
+			cell = group[cell]
+		return cell
+	for i in range(edges.size() - 1, -1, -1):
+		var j := rng.randi_range(0, i)
+		var edge: Array = edges[j]
+		edges[j] = edges[i]
+		var a: Vector2i = find.call(edge[0])
+		var b: Vector2i = find.call(edge[1])
+		if a != b:
+			group[a] = b
+			_link(edge[0], edge[1])
+
+
+## Recursive division: split the area by a wall with one gap, then each half.
+func _divide(rng: RandomNumberGenerator, area: Rect2i) -> void:
+	if area.size.x == 1 or area.size.y == 1:
+		var step := Vector2i(1, 0) if area.size.y == 1 else Vector2i(0, 1)
+		for i in maxi(area.size.x, area.size.y) - 1:
+			_link(area.position + step * i, area.position + step * (i + 1))
+		return
+	var axis := 0 if area.size.x > area.size.y else 1
+	if area.size.x == area.size.y:
+		axis = rng.randi_range(0, 1)
+	var cut := rng.randi_range(1, area.size[axis] - 1)
+	var first := area
+	first.size[axis] = cut
+	var second := area
+	second.position[axis] += cut
+	second.size[axis] -= cut
+	_divide(rng, first)
+	_divide(rng, second)
+	var gap := second.position
+	gap[1 - axis] += rng.randi_range(0, area.size[1 - axis] - 1)
+	var back := Vector2i.ZERO
+	back[axis] = 1
+	_link(gap - back, gap)
+
+
+## Opens a second way out of some dead ends, which makes circular routes.
+func _add_loops(rng: RandomNumberGenerator, share: float) -> void:
+	for cell: Vector2i in _links:
+		if _links[cell].size() != 1 or rng.randf() >= share:
+			continue
+		var options: Array[Vector2i] = []
+		for d in DIRS:
+			var n := cell + d
+			if in_bounds(n) and not linked(cell, n):
+				options.append(n)
+		if not options.is_empty():
+			_link(cell, options[rng.randi_range(0, options.size() - 1)])
+
+
+## Removes every wall inside a few small rectangles.
+func _add_rooms(rng: RandomNumberGenerator, count: int) -> void:
+	for i in count:
+		var size := Vector2i(rng.randi_range(2, 3), rng.randi_range(2, 3))
+		var room := Rect2i(rng.randi_range(0, width - size.x), rng.randi_range(0, height - size.y), size.x, size.y)
+		rooms.append(room)
+		for x in range(room.position.x, room.end.x):
+			for y in range(room.position.y, room.end.y):
+				var cell := Vector2i(x, y)
+				for n: Vector2i in [cell + Vector2i(1, 0), cell + Vector2i(0, 1)]:
+					if room.has_point(n):
+						_link(cell, n)
+
+
+func _link(a: Vector2i, b: Vector2i) -> void:
+	if not linked(a, b):
+		_links[a].append(b)
+		_links[b].append(a)
 
 
 func _build_graph() -> void:
@@ -104,6 +213,15 @@ func linked(a: Vector2i, b: Vector2i) -> bool:
 
 func neighbors(cell: Vector2i) -> Array:
 	return _links[cell]
+
+
+## Whether two cells touch with no wall between: side by side, or across an open corner.
+func open_between(a: Vector2i, b: Vector2i) -> bool:
+	if a == b or linked(a, b):
+		return true
+	var c := Vector2i(a.x, b.y)
+	var d := Vector2i(b.x, a.y)
+	return linked(a, c) and linked(c, b) and linked(a, d) and linked(d, b)
 
 
 func center(cell: Vector2i) -> Vector3:

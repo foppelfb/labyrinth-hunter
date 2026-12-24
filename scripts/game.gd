@@ -50,7 +50,7 @@ func _ready() -> void:
 	if seed_value < 0:
 		seed_value = randi()
 	maze = Maze.new(config.maze_width, config.maze_height, config.cell_size,
-			config.wall_height, config.wall_thickness, seed_value)
+			config.wall_height, config.wall_thickness, seed_value, config.loop_share, config.max_rooms)
 	_build_sky()
 	for node in [view, player, giant, paint, doors, beacon, flyover, hud]:
 		add_child(node)
@@ -151,7 +151,7 @@ func _caught() -> bool:
 	# Never through a wall, including one with an open magic door.
 	var a: Vector2i = maze.cell_of(giant.position)
 	var b: Vector2i = maze.cell_of(player.position)
-	return a == b or maze.linked(a, b)
+	return maze.open_between(a, b)
 
 
 func _end(outcome: Result) -> void:

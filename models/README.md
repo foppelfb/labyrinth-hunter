@@ -2,7 +2,7 @@
 
 Put the model here as `giant.glb`. The game uses it on the next start; without it, the box placeholder is shown.
 
-- **Pose and size:** rig in an A-pose, arms close to the body. Corridors are 3.7 m wide, so at 13.9 m tall keep it under about 3.5 m wide.
+- **Pose and size:** rig in an A-pose, arms close to the body. Corridors are 3.7 m wide, so keep it under about 3.5 m wide.
 - **Animations:** walk, idle and attack, named in `config/game.tres` (`giant_anim_*`). Walk in place (no root motion); `giant_anim_walk_speed` matches the feet to the ground.
 - **Weight:** aim for 20-40k triangles and 2K textures, for the web build.
 
