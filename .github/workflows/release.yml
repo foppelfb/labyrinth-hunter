@@ -22,7 +22,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install Godot
         run: |
           set -eu
@@ -61,7 +61,7 @@ jobs:
             asset: macos-universal
             note: 'Unzip and open the app. It is ad-hoc signed and not notarized, so right-click > Open on first launch (or run xattr -cr on the app).'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Work out version
         id: v
