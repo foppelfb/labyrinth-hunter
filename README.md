@@ -28,7 +28,7 @@ sound and smell. Built with Godot 4.8 (standard, no .NET), Compatibility rendere
 | Space | Skip the opening flight |
 | R | New maze after winning or dying |
 | F3 | Debug view: Giant state, noise, scent |
-| Esc | Release the mouse |
+| Esc | Pause: resume, settings, new maze, quit |
 
 ## Run and test
 
@@ -70,6 +70,10 @@ $GODOT --path . -s res://tools/take_screenshots.gd   # needs a window, not --hea
 ```
 
 Rewrites `docs/screenshots/` with a fixed maze seed.
+
+## Sound
+
+All sounds are from [freesound.org](https://freesound.org), licensed CC0. To add or replace sounds, see `audio/README.md`.
 
 ## Art
 

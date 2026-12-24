@@ -9,6 +9,7 @@ var config
 var camera := Camera3D.new()
 var moving := false
 var running := false
+var look_sensitivity := 1.0
 
 
 func setup(p_config) -> void:
@@ -22,13 +23,13 @@ func setup(p_config) -> void:
 	shape.position.y = 0.9
 	add_child(shape)
 	camera.position.y = EYE_HEIGHT
-	camera.fov = 80
 	add_child(camera)
 
 
 func look(relative: Vector2) -> void:
-	rotation.y -= relative.x * LOOK_SPEED
-	camera.rotation.x = clampf(camera.rotation.x - relative.y * LOOK_SPEED, -1.5, 1.5)
+	var speed := LOOK_SPEED * look_sensitivity
+	rotation.y -= relative.x * speed
+	camera.rotation.x = clampf(camera.rotation.x - relative.y * speed, -1.5, 1.5)
 
 
 ## `input` is x = strafe right, y = backward.

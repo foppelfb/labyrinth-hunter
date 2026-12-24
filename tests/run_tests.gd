@@ -20,6 +20,8 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	Engine.set_meta("settings_path", "user://test_settings.cfg")
+	DirAccess.remove_absolute("user://test_settings.cfg")
 	var args := OS.get_cmdline_user_args()
 	var only := ""
 	for a in args:

@@ -12,6 +12,9 @@ const Doors := preload("res://scripts/doors.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Beacon := preload("res://scripts/beacon.gd")
 const Flyover := preload("res://scripts/flyover.gd")
+const Settings := preload("res://scripts/settings.gd")
+const Sound := preload("res://scripts/sound.gd")
+const PauseMenu := preload("res://scripts/pause_menu.gd")
 
 ## Shown once per run of the program, not after R.
 static var seen_start := false
@@ -31,6 +34,9 @@ var doors := Doors.new()
 var hud := Hud.new()
 var beacon := Beacon.new()
 var flyover := Flyover.new()
+var sound := Sound.new()
+var pause_menu := PauseMenu.new()
+var _was_captured := false
 var intro_enabled := true
 var intro := false  # true while falling onto the start; the game waits
 var waiting_to_start := false  # the start screen is up
@@ -52,7 +58,7 @@ func _ready() -> void:
 	maze = Maze.new(config.maze_width, config.maze_height, config.cell_size,
 			config.wall_height, config.wall_thickness, seed_value, config.loop_share, config.max_rooms)
 	_build_sky()
-	for node in [view, player, giant, paint, doors, beacon, flyover, hud]:
+	for node in [view, player, giant, paint, doors, beacon, flyover, hud, sound, pause_menu]:
 		add_child(node)
 	view.setup(maze)
 	player.setup(config)
@@ -62,11 +68,16 @@ func _ready() -> void:
 	giant.setup(maze, config)
 	doors.setup(view, config.door_count)
 	beacon.setup(maze, config)
+	sound.setup(giant)
 	doors.passed_through.connect(giant.brain.lose_player)
+	doors.passed_through.connect(sound.play.bind("door_pass"))
+	pause_menu.settings_changed.connect(apply_settings)
+	pause_menu.closed.connect(_on_resumed)
+	pause_menu.new_maze_pressed.connect(func(): get_tree().reload_current_scene())
 	doors.opened.connect(paint.set_hidden.bind(true))
 	scent = Senses.Scent.new(config.scent_lifetime)
 	hud.setup(self)
-	flyover.fov = player.camera.fov
+	apply_settings()
 	flyover.tilt = config.overhead_tilt
 	if intro_enabled:
 		intro = true
@@ -83,6 +94,41 @@ func _begin_flight() -> void:
 	flyover.start(maze, player.camera.global_transform, true, config.intro_hold, config.flight_time)
 
 
+func apply_settings() -> void:
+	player.look_sensitivity = Settings.value("mouse_sensitivity")
+	player.camera.fov = Settings.value("field_of_view")
+	flyover.fov = player.camera.fov
+	if waiting_to_start:
+		flyover.show_overhead(maze)
+	Sound.apply_volumes()
+	_apply_fullscreen()
+
+
+func _apply_fullscreen() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var wanted: bool = Settings.value("fullscreen")
+	var mode := DisplayServer.window_get_mode()
+	var full := mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+	if wanted != full:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if wanted else DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+func _on_resumed() -> void:
+	if not waiting_to_start and result == Result.PLAYING:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _notification(what: int) -> void:
+	# Switching away must not leave the Giant hunting.
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready() and _in_play():
+		pause_menu.open()
+
+
+func _in_play() -> bool:
+	return not waiting_to_start and not intro and result == Result.PLAYING
+
+
 ## Called by the start screen, or Enter / Space.
 func begin() -> void:
 	if not waiting_to_start:
@@ -95,6 +141,11 @@ func begin() -> void:
 
 
 func _process(delta: float) -> void:
+	# A browser keeps Esc to itself and only frees the mouse, so pause on that.
+	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	if OS.has_feature("web") and _was_captured and not captured and _in_play():
+		pause_menu.open()
+	_was_captured = captured
 	if flyover.active and flyover.advance(delta) and intro:
 		_land()
 	# Haze is for eye level; from above it would hide the maze.
@@ -116,15 +167,21 @@ func _physics_process(delta: float) -> void:
 	time += delta
 	var input := _move_input()
 	var run: bool = run_override if input_override != null else Input.is_physical_key_pressed(KEY_SHIFT)
+	var player_before := player.position
+	var giant_before := giant.position
 	player.step(input, run)
+	var painting := false
 	if input_override == null and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) \
 			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		paint_ahead()
+		painting = paint_ahead()
+	sound.painting(painting)
 	doors.update(player.position, Player.RADIUS)
 	scent.update(player.position, time)
 	beacon.update(delta)
 	if giant_active:
 		_update_giant(delta)
+	sound.footsteps(player.position.distance_to(player_before), player.running,
+			giant.position.distance_to(giant_before))
 	_check_outcome()
 	hud.refresh()
 
@@ -133,7 +190,10 @@ func _update_giant(delta: float) -> void:
 	sees = Senses.can_see(maze, giant.eye(), player.position)
 	hears = Senses.can_hear(giant.position, player.position, player.moving, player.running, config)
 	var smell: Dictionary = scent.pick(giant.position, config.smell_range, giant.brain.last_scent_time, time)
+	var was_pursuing: bool = giant.brain.state == Brain.State.PURSUE
 	giant.brain.update(sees, hears, player.position, smell, giant.arrived())
+	if not was_pursuing and giant.brain.state == Brain.State.PURSUE:
+		sound.play("giant_alert")
 	giant.step(delta)
 
 
@@ -156,16 +216,22 @@ func _caught() -> bool:
 
 func _end(outcome: Result) -> void:
 	result = outcome
+	sound.stop_steps()
+	sound.painting(false)
 	if outcome == Result.LOST:
 		giant.play("attack")
+		sound.play("giant_attack")
+		sound.play("caught")
 	elif outcome == Result.WON:
+		sound.play("escaped")
 		giant.play("idle")  # Alert: he stops and looks around for you
 		flyover.start(maze, player.camera.global_transform, false, 0.0, config.flight_time)
 		hud.set_crosshair(false)
 	hud.refresh()
 
 
-func paint_ahead() -> void:
+## Returns true if something was in reach to paint.
+func paint_ahead() -> bool:
 	var from := player.camera.global_position
 	var to: Vector3 = from - player.camera.global_basis.z * config.paint_reach
 	var hit: Dictionary = maze.raycast(from, to)
@@ -174,12 +240,24 @@ func paint_ahead() -> void:
 		paint.add_mark(floor_hit, Vector3.UP)
 	elif not hit.is_empty():
 		paint.add_mark(hit.point, hit.normal)
+	else:
+		return false
+	return true
 
 
 func use_door() -> void:
 	var eye := player.camera.global_position
 	var forward := -player.global_basis.z  # level, so looking up or down still works
-	hud.flash(doors.use(eye, forward, config.door_reach))
+	var refusal: String = doors.use(eye, forward, config.door_reach)
+	sound.play("door_open" if refusal == "" else "denied")
+	hud.flash(refusal)
+
+
+func use_beacon() -> void:
+	var refusal: String = beacon.use()
+	sound.play("beacon" if refusal == "" else "denied")
+	hud.flash(refusal)
+	hud.refresh()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -202,15 +280,12 @@ func _unhandled_input(event: InputEvent) -> void:
 					use_door()
 			KEY_Q:
 				if result == Result.PLAYING and not intro:
-					hud.flash(beacon.use())
-					hud.refresh()
+					use_beacon()
 			KEY_R:
 				if result != Result.PLAYING:
 					get_tree().reload_current_scene()
 			KEY_F3:
 				hud.toggle_debug()
-			KEY_ESCAPE:
-				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 func _move_input() -> Vector2:

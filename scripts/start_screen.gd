@@ -18,7 +18,7 @@ Face a wall and press [b]E[/b]. A stone archway opens right where you are lookin
 [b]Also[/b]
 Hold the [b]left mouse button[/b] to paint the walls and floor, so you can see where you have been.
 Press [b]Q[/b] to light a beacon over the exit for a few seconds (3 per game).
-[b]Space[/b] skips the opening flight. [b]R[/b] gives you a new maze. [b]Esc[/b] frees the mouse. [b]F3[/b] shows a debug view.
+[b]Space[/b] skips the opening flight. [b]R[/b] gives you a new maze. [b]Esc[/b] pauses and opens the settings. [b]F3[/b] shows a debug view.
 """
 
 var _button := Button.new()
