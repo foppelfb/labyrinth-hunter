@@ -20,20 +20,20 @@ During play, the game SHALL pause by itself when its window loses focus, and in 
 - **WHEN** the player switches to another window during play
 - **THEN** the game is paused
 
-### Requirement: Menu choices
-The pause menu SHALL offer to resume, to start a new maze and, outside a browser, to quit the game.
-
-#### Scenario: New maze
-- **WHEN** the player chooses New maze
-- **THEN** a new game begins
-
-#### Scenario: In a browser
-- **WHEN** the menu is shown in the web version
-- **THEN** there is no quit button
-
 ### Requirement: Settings
 The pause menu SHALL let the player set the overall, effects and ambience volume, the mouse speed, the field of view and fullscreen. A change SHALL apply at once and SHALL still be in effect the next time the game is opened.
 
 #### Scenario: Kept between runs
 - **WHEN** the player changes a setting, closes the menu and later reopens the game
 - **THEN** the setting is as the player left it
+
+### Requirement: Pause menu actions
+The pause menu SHALL offer to resume, to start a new run and, outside a browser, to quit the game. A new run SHALL begin at level 1 with a score of 0.
+
+#### Scenario: New run
+- **WHEN** the player chooses New run
+- **THEN** level 1 starts with a score of 0
+
+#### Scenario: In a browser
+- **WHEN** the menu is shown in the web version
+- **THEN** there is no quit button

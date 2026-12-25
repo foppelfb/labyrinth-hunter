@@ -1,12 +1,12 @@
 extends CanvasLayer
-## Esc stops the game and shows this: resume, settings, new maze, quit.
+## Esc stops the game and shows this: resume, settings, new run, quit.
 
 const Settings := preload("res://scripts/settings.gd")
 
 signal opened
 signal closed
 signal settings_changed
-signal new_maze_pressed
+signal new_run_pressed
 
 ## [key, label, lowest, highest, step]
 const SLIDERS := [
@@ -56,9 +56,9 @@ func _ready() -> void:
 	_fullscreen.toggled.connect(func(on: bool): _change("fullscreen", on))
 	column.add_child(_fullscreen)
 	_add_button(column, _resume, "Resume  (Esc)", close)
-	_add_button(column, Button.new(), "New maze", func():
+	_add_button(column, Button.new(), "New run", func():
 		close()
-		new_maze_pressed.emit())
+		new_run_pressed.emit())
 	if not OS.has_feature("web"):  # a browser tab cannot be quit from inside
 		_add_button(column, Button.new(), "Quit game", func(): get_tree().quit())
 

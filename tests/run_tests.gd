@@ -22,6 +22,7 @@ func _initialize() -> void:
 func _run() -> void:
 	Engine.set_meta("settings_path", "user://test_settings.cfg")
 	DirAccess.remove_absolute("user://test_settings.cfg")
+	Engine.set_meta("progress_path", "user://test_progress.cfg")
 	var args := OS.get_cmdline_user_args()
 	var only := ""
 	for a in args:
@@ -43,6 +44,7 @@ func _run() -> void:
 			var name: String = method.name
 			if not name.begins_with("test_"):
 				continue
+			DirAccess.remove_absolute("user://test_progress.cfg")  # every test starts at level 1
 			var case = script.new()
 			case.tree = self
 			var errors_before := _errors.count

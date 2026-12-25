@@ -49,15 +49,15 @@ The outer wall of the maze SHALL look different from the inner walls, using dark
 - **THEN** it shows dark rock, and inner walls show brick
 
 ### Requirement: Giant end animations
-When the game ends, the Giant SHALL stop walking: it plays its alert animation if the player escaped and its attack animation if it caught the player.
+When the game ends, every Giant SHALL stop walking: all play their alert animation if the player escaped. If the player was caught, the Giant that caught them plays its attack animation and the others their alert animation.
 
 #### Scenario: Escaped
 - **WHEN** the player reaches the exit
-- **THEN** the Giant plays the alert animation
+- **THEN** every Giant plays the alert animation
 
 #### Scenario: Caught
-- **WHEN** the Giant catches the player
-- **THEN** the Giant plays the attack animation
+- **WHEN** a Giant catches the player
+- **THEN** that Giant plays the attack animation
 
 ### Requirement: Items shown as pictures
 The game SHALL show the player's remaining magic doors and beacons as one picture of the item each, with the key that uses it beside them, instead of numbers.
@@ -78,7 +78,7 @@ The beacon SHALL appear at the exit as the pillar of light model, with its light
 - **THEN** the pillar model stands at the exit with a beam of light above it
 
 ### Requirement: Start screen
-When the game is first opened, it SHALL show a start screen over the bird's-eye view of the maze that explains the premise, how to move, and how to use magic doors, including that a placed door stays open. Nothing SHALL move until the player starts. The start screen SHALL NOT appear again when the player begins a new maze.
+When the game is first opened, it SHALL show a start screen over the bird's-eye view of the maze that explains the premise, how to move, how to use magic doors, including that a placed door stays open, and how levels and points work. Nothing SHALL move until the player starts. The start screen SHALL NOT appear when the player continues with a new maze, and SHALL appear again when a game over is left alone, as described in the scoreboard capability.
 
 #### Scenario: First launch
 - **WHEN** the game is opened

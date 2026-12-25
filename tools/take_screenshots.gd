@@ -12,6 +12,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	Engine.set_meta("progress_path", "user://screenshot_progress.cfg")  # always level 1
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 	await _start_screen()
 	await _overhead()

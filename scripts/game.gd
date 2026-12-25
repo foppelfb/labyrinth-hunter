@@ -15,6 +15,7 @@ const Flyover := preload("res://scripts/flyover.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Sound := preload("res://scripts/sound.gd")
 const PauseMenu := preload("res://scripts/pause_menu.gd")
+const Progress := preload("res://scripts/progress.gd")
 
 ## Shown once per run of the program, not after R.
 static var seen_start := false
@@ -22,13 +23,25 @@ static var seen_start := false
 enum Result { PLAYING, WON, LOST }
 
 const FOG_DENSITY := 0.004
+## After a death with no key or click for this long, the start screen comes back.
+const GAME_OVER_TIME := 15.0
+## Up up down down left right left right B A: for the rest of the level
+## the doors and beacons are full and do not run down.
+const KONAMI: Array[Key] = [KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_LEFT, KEY_RIGHT,
+		KEY_LEFT, KEY_RIGHT, KEY_B, KEY_A]
 
 var config: Resource = preload("res://config/game.tres")
 var seed_value := -1  # set before adding to the tree to replay a maze
 var maze
 var view := MazeView.new()
 var player := Player.new()
-var giant := Giant.new()
+var giant := Giant.new()  # the first one, who starts at the exit
+var giants: Array = [giant]
+var progress := Progress.new()
+var level := 1  # the level being played; `progress` moves on as soon as it ends
+var earned := 0  # points taken home from the level just escaped
+var restarts := 0
+var _game_over_idle := 0.0  # seconds without input on the game over screen
 var paint := Paint.new()
 var doors := Doors.new()
 var hud := Hud.new()
@@ -37,6 +50,7 @@ var flyover := Flyover.new()
 var sound := Sound.new()
 var pause_menu := PauseMenu.new()
 var _was_captured := false
+var _typed: Array[Key] = []  # the latest keys, for the Konami code
 var intro_enabled := true
 var intro := false  # true while falling onto the start; the game waits
 var waiting_to_start := false  # the start screen is up
@@ -44,8 +58,7 @@ var _environment := Environment.new()
 var scent
 var result := Result.PLAYING
 var time := 0.0
-var sees := false
-var hears := false
+var senses: Array[Dictionary] = []  # {sees, hears} per Giant, for the debug view
 ## Tests set these to drive the game without a keyboard.
 var input_override: Variant = null  # Vector2
 var run_override := false
@@ -55,25 +68,33 @@ var giant_active := true
 func _ready() -> void:
 	if seed_value < 0:
 		seed_value = randi()
-	maze = Maze.new(config.maze_width, config.maze_height, config.cell_size,
+	level = progress.level
+	maze = Maze.new(Progress.maze_side(config.maze_width, level, config),
+			Progress.maze_side(config.maze_height, level, config), config.cell_size,
 			config.wall_height, config.wall_thickness, seed_value, config.loop_share, config.max_rooms)
 	_build_sky()
-	for node in [view, player, giant, paint, doors, beacon, flyover, hud, sound, pause_menu]:
+	for i in Progress.giant_count(level, config) - 1:
+		giants.append(Giant.new())
+	for node in [view, player, paint, doors, beacon, flyover, hud, sound, pause_menu] + giants:
 		add_child(node)
 	view.setup(maze)
 	player.setup(config)
 	player.position = maze.center(maze.start)
 	_face_open_passage()
 	player.camera.make_current()
-	giant.setup(maze, config)
+	for each in giants:
+		each.setup(maze, config)
+		senses.append({"sees": false, "hears": false})
+	_spread_giants()
 	doors.setup(view, config.door_count)
 	beacon.setup(maze, config)
-	sound.setup(giant)
-	doors.passed_through.connect(giant.brain.lose_player)
+	sound.setup(giants)
+	for each in giants:
+		doors.passed_through.connect(each.brain.lose_player)
 	doors.passed_through.connect(sound.play.bind("door_pass"))
 	pause_menu.settings_changed.connect(apply_settings)
 	pause_menu.closed.connect(_on_resumed)
-	pause_menu.new_maze_pressed.connect(func(): get_tree().reload_current_scene())
+	pause_menu.new_run_pressed.connect(new_run)
 	doors.opened.connect(paint.set_hidden.bind(true))
 	scent = Senses.Scent.new(config.scent_lifetime)
 	hud.setup(self)
@@ -88,6 +109,37 @@ func _ready() -> void:
 			waiting_to_start = true
 			flyover.show_overhead(maze)
 			hud.show_start_screen()
+
+
+## The extra Giants start at random places that are a long walk from the player.
+func _spread_giants() -> void:
+	var distance: Dictionary = maze.distances_from(maze.start)
+	var farthest: int = distance.values().max()
+	var cells: Array = distance.keys().filter(
+			func(cell): return distance[cell] * 2 >= farthest and cell != maze.exit)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value + 1
+	for i in range(1, giants.size()):
+		var pick := rng.randi_range(0, cells.size() - 1)
+		giants[i].position = maze.center(cells[pick])
+		cells.remove_at(pick)
+
+
+## What this level is worth right now.
+func points() -> int:
+	return Progress.level_points(time, doors.used, beacon.used, config)
+
+
+## The next level, or a fresh run after dying.
+func restart() -> void:
+	restarts += 1
+	if get_tree().current_scene != null:  # tests have none
+		get_tree().reload_current_scene()
+
+
+func new_run() -> void:
+	progress.new_run()
+	restart()
 
 
 func _begin_flight() -> void:
@@ -115,7 +167,9 @@ func _apply_fullscreen() -> void:
 
 
 func _on_resumed() -> void:
-	if not waiting_to_start and result == Result.PLAYING:
+	if hud.board.entering:
+		hud.board.focus()
+	elif not waiting_to_start and result == Result.PLAYING:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -140,7 +194,24 @@ func begin() -> void:
 	_begin_flight()
 
 
+func _input(event: InputEvent) -> void:
+	# Seen here, before the name field takes the event.
+	if (event is InputEventKey or event is InputEventMouseButton) and event.pressed:
+		_game_over_idle = 0.0
+
+
+func _return_to_start(delta: float) -> void:
+	var before := _game_over_idle
+	_game_over_idle += delta
+	if before < GAME_OVER_TIME and _game_over_idle >= GAME_OVER_TIME:
+		seen_start = false
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE  # a click may have captured it
+		restart()
+
+
 func _process(delta: float) -> void:
+	if result == Result.LOST:
+		_return_to_start(delta)
 	# A browser keeps Esc to itself and only frees the mouse, so pause on that.
 	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	if OS.has_feature("web") and _was_captured and not captured and _in_play():
@@ -168,7 +239,6 @@ func _physics_process(delta: float) -> void:
 	var input := _move_input()
 	var run: bool = run_override if input_override != null else Input.is_physical_key_pressed(KEY_SHIFT)
 	var player_before := player.position
-	var giant_before := giant.position
 	player.step(input, run)
 	var painting := false
 	if input_override == null and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) \
@@ -178,53 +248,73 @@ func _physics_process(delta: float) -> void:
 	doors.update(player.position, Player.RADIUS)
 	scent.update(player.position, time)
 	beacon.update(delta)
+	sound.footsteps(player.position.distance_to(player_before), player.running)
 	if giant_active:
-		_update_giant(delta)
-	sound.footsteps(player.position.distance_to(player_before), player.running,
-			giant.position.distance_to(giant_before))
+		for i in giants.size():
+			_update_giant(i, delta)
 	_check_outcome()
 	hud.refresh()
 
 
-func _update_giant(delta: float) -> void:
-	sees = Senses.can_see(maze, giant.eye(), player.position)
-	hears = Senses.can_hear(giant.position, player.position, player.moving, player.running, config)
-	var smell: Dictionary = scent.pick(giant.position, config.smell_range, giant.brain.last_scent_time, time)
-	var was_pursuing: bool = giant.brain.state == Brain.State.PURSUE
-	giant.brain.update(sees, hears, player.position, smell, giant.arrived())
-	if not was_pursuing and giant.brain.state == Brain.State.PURSUE:
-		sound.play("giant_alert")
-	giant.step(delta)
+func _update_giant(index: int, delta: float) -> void:
+	var each = giants[index]
+	var sees: bool = Senses.can_see(maze, each.eye(), player.position)
+	var hears: bool = Senses.can_hear(each.position, player.position, player.moving, player.running, config)
+	senses[index] = {"sees": sees, "hears": hears}
+	var smell: Dictionary = scent.pick(each.position, config.smell_range, each.brain.last_scent_time, time)
+	var was_pursuing: bool = each.brain.state == Brain.State.PURSUE
+	each.brain.update(sees, hears, player.position, smell, each.arrived())
+	if not was_pursuing and each.brain.state == Brain.State.PURSUE:
+		sound.play("giant_alert", index)
+	var before: Vector3 = each.position
+	each.step(delta)
+	sound.giant_moved(index, each.position.distance_to(before))
 
 
 func _check_outcome() -> void:
 	if player.position.z < -0.5:
 		_end(Result.WON)
 	elif giant_active and _caught():
-		_end(Result.LOST)
+		_end(Result.LOST, _catcher())
 
 
 func _caught() -> bool:
-	var gap := Vector2(player.position.x - giant.position.x, player.position.z - giant.position.z)
-	if gap.length() > config.catch_radius:
-		return false
-	# Never through a wall, including one with an open magic door.
-	var a: Vector2i = maze.cell_of(giant.position)
+	return _catcher() != null
+
+
+## The Giant that has the player, or null.
+func _catcher() -> Node3D:
 	var b: Vector2i = maze.cell_of(player.position)
-	return maze.open_between(a, b)
+	for each in giants:
+		var gap := Vector2(player.position.x - each.position.x, player.position.z - each.position.z)
+		# Never through a wall, including one with an open magic door.
+		if gap.length() <= config.catch_radius and maze.open_between(maze.cell_of(each.position), b):
+			return each
+	return null
 
 
-func _end(outcome: Result) -> void:
+## The outcome is saved here, at once, so closing the game cannot undo it.
+func _end(outcome: Result, catcher: Node3D = null) -> void:
 	result = outcome
 	sound.stop_steps()
 	sound.painting(false)
+	for each in giants:
+		each.play("idle")  # Alert: they stop and look around
 	if outcome == Result.LOST:
-		giant.play("attack")
-		sound.play("giant_attack")
+		if catcher == null:
+			catcher = giant
+		catcher.play("attack")
+		sound.play("giant_attack", giants.find(catcher))
 		sound.play("caught")
+		var score: int = progress.score
+		var rank: int = progress.die()
+		hud.set_crosshair(false)
+		hud.board.show_board(progress, rank, score, level)
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif outcome == Result.WON:
 		sound.play("escaped")
-		giant.play("idle")  # Alert: he stops and looks around for you
+		earned = points()
+		progress.complete_level(earned)
 		flyover.start(maze, player.camera.global_transform, false, 0.0, config.flight_time)
 		hud.set_crosshair(false)
 	hud.refresh()
@@ -261,12 +351,15 @@ func use_beacon() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if hud.board.entering:
+		return  # the name field has the keyboard
 	if event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED \
 			and not waiting_to_start:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not intro:
 		player.look(event.relative)
 	elif event is InputEventKey and event.pressed and not event.echo:
+		_listen_for_konami(event.physical_keycode)
 		match event.physical_keycode:
 			KEY_ENTER, KEY_KP_ENTER:
 				begin()
@@ -283,9 +376,27 @@ func _unhandled_input(event: InputEvent) -> void:
 					use_beacon()
 			KEY_R:
 				if result != Result.PLAYING:
-					get_tree().reload_current_scene()
+					restart()
 			KEY_F3:
 				hud.toggle_debug()
+
+
+func _listen_for_konami(key: Key) -> void:
+	if not _in_play():
+		_typed.clear()
+		return
+	_typed.append(key)
+	if _typed.size() > KONAMI.size():
+		_typed.pop_front()
+	if _typed != KONAMI:
+		return
+	_typed.clear()
+	doors.remaining = config.door_count
+	beacon.remaining = config.beacon_count
+	doors.unlimited = true
+	beacon.unlimited = true
+	hud.flash("Unlimited doors and beacons for this level")
+	hud.refresh()
 
 
 func _move_input() -> Vector2:

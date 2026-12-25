@@ -6,6 +6,8 @@ const BEAM_LENGTH := 500.0  # carries the light up above the walls, seen from an
 const BEAM_RADIUS := 0.4
 
 var remaining := 0
+var used := 0  # each costs points, unlimited or not
+var unlimited := false  # `remaining` stays as it is
 var time_left := 0.0
 var duration := 0.0
 
@@ -45,7 +47,9 @@ func use() -> String:
 		return "The beacon is already lit"
 	if remaining <= 0:
 		return "No beacons left"
-	remaining -= 1
+	if not unlimited:
+		remaining -= 1
+	used += 1
 	time_left = duration
 	visible = true
 	return ""

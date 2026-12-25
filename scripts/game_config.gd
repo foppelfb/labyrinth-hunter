@@ -12,6 +12,21 @@ extends Resource
 ## Each maze gets between 0 and this many open rooms.
 @export var max_rooms := 4
 
+@export_group("Levels")
+## Each level's maze has this many times the floor area of the one before. maze_width
+## and maze_height above are the size of level 1.
+@export var level_growth := 1.15
+@export var max_maze_side := 41
+## One more Giant joins at every level that is a multiple of this.
+@export var levels_per_giant := 5
+
+@export_group("Score")
+@export var points_per_level := 1000
+@export var time_penalty := 25
+@export var time_penalty_seconds := 10.0
+@export var door_cost := 100
+@export var beacon_cost := 100
+
 @export_group("Speeds")
 @export var walk_speed := 3.0
 @export var giant_speed := 4.5

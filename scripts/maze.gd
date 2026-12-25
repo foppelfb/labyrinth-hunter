@@ -22,6 +22,7 @@ var rooms: Array[Rect2i] = []
 var walls: Array[Wall] = []
 var _links := {}  # Vector2i -> Array[Vector2i]
 var _astar := AStar2D.new()
+var _near := {}  # grid cell -> indices of the walls touching it, to keep raycast quick
 
 
 func _init(p_width: int, p_height: int, p_cell: float, p_wall_height: float, p_thickness: float, p_seed: int,
@@ -42,6 +43,7 @@ func _init(p_width: int, p_height: int, p_cell: float, p_wall_height: float, p_t
 	_add_rooms(rng, rng.randi_range(0, p_max_rooms))
 	_build_graph()
 	_build_walls(p_wall_height, p_thickness)
+	_index_walls()
 
 
 ## One of STYLES lays out a spanning tree; loops and rooms are then opened in it.
@@ -199,6 +201,56 @@ func _add_wall(center: Vector3, size: Vector3, outer: bool) -> void:
 	walls.append(wall)
 
 
+func _index_walls() -> void:
+	for i in walls.size():
+		var box := walls[i].box.grow(0.01)
+		for x in range(floori(box.position.x / cell_size), floori(box.end.x / cell_size) + 1):
+			for y in range(floori(box.position.z / cell_size), floori(box.end.z / cell_size) + 1):
+				var key := Vector2i(x, y)
+				if not _near.has(key):
+					_near[key] = PackedInt32Array()
+				_near[key].append(i)
+
+
+## Indices of every wall that a segment could touch: those of the grid cells it
+## crosses, seen from above, one column at a time.
+func _walls_along(from: Vector3, to: Vector3) -> Dictionary:
+	var found := {}
+	var step := to - from
+	var low := minf(from.x, to.x)
+	var high := maxf(from.x, to.x)
+	for x in range(maxi(floori(low / cell_size), -1), mini(floori(high / cell_size), width) + 1):
+		var a := 0.0
+		var b := 1.0
+		if absf(step.x) > 0.000001:
+			var enter := (x * cell_size - from.x) / step.x
+			var leave := ((x + 1) * cell_size - from.x) / step.x
+			a = clampf(minf(enter, leave), 0.0, 1.0)
+			b = clampf(maxf(enter, leave), 0.0, 1.0)
+		var z0 := from.z + step.z * a
+		var z1 := from.z + step.z * b
+		for y in range(maxi(floori((minf(z0, z1) - 0.001) / cell_size), -1),
+				mini(floori((maxf(z0, z1) + 0.001) / cell_size), height) + 1):
+			for i in _near.get(Vector2i(x, y), []):
+				found[i] = true
+	return found
+
+
+## Steps along the corridors from `from` to every cell.
+func distances_from(from: Vector2i) -> Dictionary:
+	var out := {from: 0}
+	var queue: Array[Vector2i] = [from]
+	var next := 0
+	while next < queue.size():
+		var cell := queue[next]
+		next += 1
+		for n: Vector2i in neighbors(cell):
+			if not out.has(n):
+				out[n] = out[cell] + 1
+				queue.append(n)
+	return out
+
+
 func _id(cell: Vector2i) -> int:
 	return cell.y * width + cell.x
 
@@ -276,14 +328,18 @@ func _between(p: Vector3, a: Vector3, b: Vector3) -> bool:
 func raycast(from: Vector3, to: Vector3) -> Dictionary:
 	var best := {}
 	var best_dist := INF
-	for wall in walls:
+	var best_index := -1
+	for i: int in _walls_along(from, to):
+		var wall := walls[i]
 		for box: AABB in (wall.parts if wall.open else [wall.box]):
 			var hit: Variant = box.intersects_segment(from, to)
 			if hit == null:
 				continue
 			var dist := from.distance_squared_to(hit)
-			if dist < best_dist:
+			# Where walls overlap at a corner, the first one in the list wins.
+			if dist < best_dist or (dist == best_dist and i < best_index):
 				best_dist = dist
+				best_index = i
 				best = {"wall": wall, "point": hit, "normal": _face_normal(box, hit)}
 	return best
 

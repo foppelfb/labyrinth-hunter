@@ -20,28 +20,35 @@ var played: Array[String] = []  # the latest requests, with or without a file
 var _painting := false
 var _players := {}  # name -> AudioStreamPlayer or AudioStreamPlayer3D
 var _step_loop := ""  # which of STEP_LOOPS is running, "" when standing
-var _giant_walked := 0.0
+var _giant_players: Array[Dictionary] = []  # one {name -> AudioStreamPlayer3D} per Giant
+var _giant_walked: Array[float] = []
 
 
-func setup(giant: Node3D) -> void:
+func setup(giants: Array) -> void:
 	_add_bus(EFFECTS)
 	_add_bus(AMBIENCE)
 	apply_volumes()
+	for giant in giants:
+		_giant_players.append({})
+		_giant_walked.append(0.0)
 	for id in NAMES:
 		var stream := _find(id)
 		if stream == null:
 			continue
-		var player: Node
 		if id in AT_GIANT:
-			var spatial := AudioStreamPlayer3D.new()
-			spatial.unit_size = 8.0
-			spatial.max_distance = 60.0
-			spatial.position.y = 4.0
-			player = spatial
-			giant.add_child(player)
-		else:
-			player = AudioStreamPlayer.new()
-			add_child(player)
+			for i in giants.size():
+				var spatial := AudioStreamPlayer3D.new()
+				spatial.unit_size = 8.0
+				spatial.max_distance = 60.0
+				spatial.position.y = 4.0
+				spatial.stream = stream
+				spatial.bus = EFFECTS
+				spatial.max_polyphony = 3
+				giants[i].add_child(spatial)
+				_giant_players[i][id] = spatial
+			continue
+		var player := AudioStreamPlayer.new()
+		add_child(player)
 		player.stream = stream
 		player.bus = AMBIENCE if id == "ambience" else EFFECTS
 		player.max_polyphony = 3
@@ -52,25 +59,31 @@ func setup(giant: Node3D) -> void:
 		_players["ambience"].play()
 
 
-func play(id: String) -> void:
+## `giant` says which Giant a sound in AT_GIANT comes from.
+func play(id: String, giant := 0) -> void:
 	assert(id in NAMES)
 	played.append(id)
 	if played.size() > 32:
 		played.pop_front()
-	if _players.has(id):
-		_players[id].play()
+	var from: Dictionary = _giant_players[giant] if id in AT_GIANT else _players
+	if from.has(id):
+		from[id].play()
 
 
-## Call with the metres covered since the last tick.
-func footsteps(player_moved: float, running: bool, giant_moved: float) -> void:
+## Call with the metres the player covered since the last tick.
+func footsteps(player_moved: float, running: bool) -> void:
 	var wanted := ""
 	if player_moved > 0.005:
 		wanted = "player_run" if running else "player_step"
 	_loop_steps(wanted)
-	_giant_walked += giant_moved
-	if _giant_walked >= GIANT_STRIDE:
-		_giant_walked = 0.0
-		play("giant_step")
+
+
+## Call with the metres a Giant covered since the last tick.
+func giant_moved(giant: int, metres: float) -> void:
+	_giant_walked[giant] += metres
+	if _giant_walked[giant] >= GIANT_STRIDE:
+		_giant_walked[giant] = 0.0
+		play("giant_step", giant)
 
 
 ## Call every tick: the sound lasts as long as the brush is on something.

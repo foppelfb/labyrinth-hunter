@@ -47,6 +47,22 @@ func test_enter_and_space_start_it_and_a_new_maze_skips_it() -> void:
 	check(not again.waiting_to_start and again.flyover.active, "start screen shown again")
 
 
+func test_start_screen_takes_turns_with_the_leaderboard() -> void:
+	var progress = load("res://scripts/progress.gd").new()
+	progress.complete_level(500)
+	progress.die()
+	var game = await _fresh_game()
+	var screen = game.hud._start
+	check(screen._text.modulate.a == 1.0 and screen._board.modulate.a == 0.0, "directions not first")
+	screen._process(screen.DIRECTIONS_TIME)
+	check(screen._text.modulate.a == 0.0 and screen._board.modulate.a == 1.0, "no leaderboard")
+	var cells: Array = screen._board.find_children("*", "Label", true, false).map(func(l): return l.text)
+	check(cells.has("LEADERBOARD") and cells.has("500"), "run not listed: %s" % [cells])
+	screen._process(screen.BOARD_TIME)
+	check(screen._text.modulate.a == 1.0 and screen._board.modulate.a == 0.0, "directions not back")
+	GameScript.seen_start = true
+
+
 func test_start_screen_explains_the_game() -> void:
 	var text: String = load("res://scripts/start_screen.gd").TEXT
 	for word in ["Giant", "exit", "W A S D", "Shift", "[b]E[/b]", "archway", "outer wall", "Q"]:

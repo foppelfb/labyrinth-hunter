@@ -26,9 +26,22 @@ sound and smell. Built with Godot 4.8 (standard, no .NET), Compatibility rendere
 | E | Open a magic door in the wall ahead (3 per game, stays open once placed); the top left shows how many are left |
 | Q | Light a beacon: a pillar of light marks the exit for 8 s (3 per game) |
 | Space | Skip the opening flight |
-| R | New maze after winning or dying |
+| R | Next level after escaping, new run after dying |
 | F3 | Debug view: Giant state, noise, scent |
-| Esc | Pause: resume, settings, new maze, quit |
+| Esc | Pause: resume, settings, new run, quit |
+
+## Levels and score
+
+Each level's maze has 15% more floor area than the one before, up to 41×41 cells
+(level 16). Another Giant joins at level 5, 10, 15 and so on. A level is worth 1000
+points: 25 are lost for every 10 seconds, 100 for each door and each beacon. What is
+left when you escape is added to your score. Dying ends the run.
+
+The run is saved, so closing the game resumes at the same level. The 10 best runs
+are kept on a scoreboard on your computer; an online scoreboard is still to do.
+
+The start screen takes turns showing the directions and the leaderboard. It comes back
+after a game over if nothing is pressed for 15 seconds.
 
 ## Run and test
 

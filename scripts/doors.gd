@@ -6,6 +6,8 @@ signal opened(hole: AABB)
 
 var view
 var remaining := 0
+var used := 0  # each costs points, unlimited or not
+var unlimited := false  # `remaining` stays as it is
 var _open: Array[Dictionary] = []  # {wall, axis, plane, last, hole}
 
 
@@ -28,7 +30,9 @@ func use(eye: Vector3, forward: Vector3, reach: float) -> String:
 		return "There is already a door here"
 	var axis := 0 if wall.box.size.x < wall.box.size.z else 2
 	var plane: float = wall.box.get_center()[axis]
-	remaining -= 1
+	if not unlimited:
+		remaining -= 1
+	used += 1
 	# The arch appears where the player aims, clear of the neighbouring walls.
 	var across := 2 - axis
 	var room: float = view.door_room(wall)

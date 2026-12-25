@@ -57,16 +57,17 @@ func test_actions_ask_for_their_sounds() -> void:
 	game.use_beacon()
 	check(game.sound.played == ["beacon", "denied"], "played %s" % str(game.sound.played))
 	game.sound.played.clear()
-	game.sound.footsteps(1.5, false, 3.0)
+	game.sound.footsteps(1.5, false)
+	game.sound.giant_moved(0, 3.0)
 	check(game.sound.played == ["player_step", "giant_step"], "played %s" % str(game.sound.played))
 
 
 func test_player_steps_last_as_long_as_the_movement() -> void:
 	var game = await make_game(6)
 	for running in [false, false, true]:
-		game.sound.footsteps(0.05, running, 0.0)
+		game.sound.footsteps(0.05, running)
 	check(game.sound.played == ["player_step", "player_run"], "played %s" % str(game.sound.played))
-	game.sound.footsteps(0.0, false, 0.0)
+	game.sound.footsteps(0.0, false)
 	check(game.sound._step_loop == "", "steps go on while standing")
 
 
