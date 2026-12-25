@@ -12,11 +12,11 @@ config_version=5
 
 config/name="Labyrinth Hunter"
 run/main_scene="res://main.tscn"
-config/icon="res://icon.png"
 config/features=PackedStringArray("4.8", "GL Compatibility")
-boot_splash/bg_color=Color(0.0510, 0.0510, 0.0588, 1)
+boot_splash/bg_color=Color(0.051, 0.051, 0.0588, 1)
+boot_splash/stretch_mode=0
 boot_splash/image="res://splash.png"
-boot_splash/fullsize=false
+config/icon="res://icon.png"
 
 [display]
 

@@ -12,13 +12,12 @@ const DIRECTIONS_TIME := 20.0
 const BOARD_TIME := 8.0
 
 const TEXT := """[center][font_size=34][b]LABYRINTH HUNTER[/b][/font_size][/center]
-[b]The story[/b]
 You wake at one end of a huge labyrinth. The only way out is at the far end, and a [b]Giant[/b] is waiting there.
-The walls are too high for you to see over, but he is taller than they are, so you can see him coming, and he can see you. He also hunts by [b]sound[/b] and [b]smell[/b]. If he catches you, you are dead.
+The walls are too high for you to see over, but he is taller than they are, so you can see him coming, and he can see you. He also hear you when you run and smell where you are. If he catches you, you are stomped to death.
 Find the exit before he finds you.
 [font_size=8] [/font_size]
 [b]Levels and points[/b]
-A level is worth 1000 points. You lose 25 every 10 seconds and 100 for each door or beacon; what is left when you escape is added to your score. Mazes grow and more Giants join. If you die, you start again at level 1.
+A level is worth 1000 points. You lose 25 every 10 seconds you stay in the maze and each door or beacon cost 100; what is left when you escape is added to your score. Mazes grow and more Giants join. If you die, you start again at level 1.
 [font_size=8] [/font_size]
 [b]Moving[/b]
 [b]W A S D[/b] or the arrow keys to walk, the [b]mouse[/b] to look. Hold [b]Shift[/b] to run: you outrun him, but running is loud. Standing still is silent.
