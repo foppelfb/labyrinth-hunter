@@ -25,4 +25,4 @@
 ## 4. Integration
 
 - [x] 4.1 Run the game against the local service: die, enter a name, delete the entry in the admin, then stop the service and die again; verify each matches the specs.
-- [ ] 4.2 Deploy to `https://foppel.de/maze/scoreboard/` (needs the owner's server access) and submit a run from the web build on itch.io; verify it appears, with no CORS error in the browser console, and survives a Redis restart, and that the server logs hold no readable address for the path.
+- [x] 4.2 Deploy to `https://foppel.de/maze/scoreboard/` (needs the owner's server access) and submit a run from the web build on itch.io; verify it appears, with no CORS error in the browser console, and survives a Redis restart, and that the server logs hold no readable address for the path.
