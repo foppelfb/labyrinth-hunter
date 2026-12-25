@@ -28,7 +28,15 @@ Apache:
         DirectoryIndex index.php
     </Directory>
 
-nginx (adjust the PHP socket):
+nginx (adjust the PHP socket). The first location is needed: `index` ignores `OPTIONS`, so
+without it the browser's preflight gets a 405 and the web build cannot submit scores.
+
+    location = /maze/scoreboard/ {
+        access_log off;
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME /srv/scoreboard/public/index.php;
+        fastcgi_pass unix:/run/php/php-fpm.sock;
+    }
 
     location ^~ /maze/scoreboard/ {
         alias /srv/scoreboard/public/;
@@ -61,7 +69,8 @@ Apache: `SetEnvIf Request_URI "^/maze/scoreboard/" nolog` and add `env=!nolog` t
 
 ## Check it
 
-    curl -i https://foppel.de/maze/scoreboard/          # 200, {"entries":[]}
+    curl -i https://foppel.de/maze/scoreboard/             # 200, {"entries":[]}
+    curl -i -X OPTIONS https://foppel.de/maze/scoreboard/  # 204 with Access-Control headers
 
 Then sign in at `https://foppel.de/maze/scoreboard/admin/`.
 
