@@ -38,7 +38,12 @@ points: 25 are lost for every 10 seconds, 100 for each door and each beacon. Wha
 left when you escape is added to your score. Dying ends the run.
 
 The run is saved, so closing the game resumes at the same level. The 10 best runs
-are kept on a scoreboard on your computer; an online scoreboard is still to do.
+are kept on a scoreboard on your computer.
+
+There is also an online leaderboard, served by [server/scoreboard](server/scoreboard/README.md).
+A run is sent only when you confirm a name for it, and you can choose not to record it at
+all. Runs that used a cheat stay on your computer. Without a connection the game shows the
+local board. The server's address is `online_url` in the game config; empty turns it off.
 
 The start screen takes turns showing the directions and the leaderboard. It comes back
 after a game over if nothing is pressed for 15 seconds.
@@ -68,13 +73,24 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory build/web   # then open
 
 The macOS build is ad-hoc signed and not notarized.
 
+### Version
+
+The `VERSION` file holds the version number. The start screen reads it, and
+`tools/stamp_version.gd` puts it on the loading screen. To release, change the file, run the
+tool, commit both and push the matching tag (`v1.3.0`). The release workflow refuses a tag
+that does not match.
+
+```sh
+$GODOT --headless --path . -s res://tools/stamp_version.gd
+```
+
 ### Package the web version for upload
 
 ```sh
 sh tools/package_web.sh
 ```
 
-Runs the tests, exports, checks that no development files slipped in, and writes `dist/labyrinth-hunter-web-YYYYMMDD.zip` with a `.sha256` file. The zip holds the site plus `DEPLOY.txt` (hosting requirements).
+Runs the tests, exports, checks that no development files slipped in, and writes `dist/labyrinth-hunter-web-VERSION-YYYYMMDD.zip` with a `.sha256` file. The zip holds the site plus `DEPLOY.txt` (hosting requirements).
 
 ### Screenshots
 

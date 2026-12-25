@@ -1,6 +1,6 @@
 name: Release
 
-# Push a tag like v1.2.0, or run manually with a version, to build the game and
+# Set the VERSION file, then push the matching tag like v1.2.0, or run manually with a version, to build the game and
 # publish one GitHub release per platform (v1.2.0-windows, -linux, -macos).
 on:
   push:
@@ -72,6 +72,10 @@ jobs:
             v="${GITHUB_REF_NAME#v}"
           fi
           v="${v#v}"
+          if [ "$v" != "$(cat VERSION)" ]; then
+            echo "::error::releasing $v, but the VERSION file says $(cat VERSION)"
+            exit 1
+          fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
 
       - name: Install Godot and export templates
@@ -92,6 +96,7 @@ jobs:
           set -eu
           mkdir -p "$(dirname '${{ matrix.out }}')"
           touch build/.gdignore
+          godot --headless --path . -s res://tools/stamp_version.gd
           godot --headless --path . --import || true
           godot --headless --path . --export-release '${{ matrix.preset }}' '${{ matrix.out }}'
           test -s '${{ matrix.out }}'

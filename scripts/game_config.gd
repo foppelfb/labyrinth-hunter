@@ -27,6 +27,10 @@ extends Resource
 @export var door_cost := 100
 @export var beacon_cost := 100
 
+@export_group("Online")
+## The leaderboard service (server/scoreboard). Keep the trailing slash; empty turns it off.
+@export var online_url := "https://foppel.de/maze/scoreboard/"
+
 @export_group("Speeds")
 @export var walk_speed := 3.0
 @export var giant_speed := 4.5

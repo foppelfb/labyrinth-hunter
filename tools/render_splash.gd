@@ -1,5 +1,5 @@
 extends SceneTree
-## Renders the giant model to splash.png.  Run: godot --path . --script tools/render_splash.gd
+## Renders the giant model to tools/splash_base.png (then run stamp_version.gd).  Run: godot --path . --script tools/render_splash.gd
 func _init() -> void:
 	var vp := Window.new()
 	var sv := SubViewport.new()
@@ -41,6 +41,6 @@ func _init() -> void:
 	cam.look_at(c)
 	for i in 5: await process_frame
 	await RenderingServer.frame_post_draw
-	var out := OS.get_environment("OUT") if OS.get_environment("OUT") != "" else "res://splash.png"
+	var out := OS.get_environment("OUT") if OS.get_environment("OUT") != "" else "res://tools/splash_base.png"
 	sv.get_texture().get_image().save_png(out)
 	quit()

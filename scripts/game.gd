@@ -307,9 +307,10 @@ func _end(outcome: Result, catcher: Node3D = null) -> void:
 		sound.play("giant_attack", giants.find(catcher))
 		sound.play("caught")
 		var score: int = progress.score
+		var cheated: bool = progress.cheated  # die() starts a clean run
 		var rank: int = progress.die()
 		hud.set_crosshair(false)
-		hud.board.show_board(progress, rank, score, level)
+		hud.board.show_board(progress, rank, score, level, cheated)
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif outcome == Result.WON:
 		sound.play("escaped")
@@ -393,6 +394,8 @@ func _listen_for_konami(key: Key) -> void:
 	_typed.clear()
 	doors.remaining = config.door_count
 	beacon.remaining = config.beacon_count
+	progress.cheated = true
+	progress.save()
 	doors.unlimited = true
 	beacon.unlimited = true
 	hud.flash("Unlimited doors and beacons for this level")

@@ -10,6 +10,8 @@ var level := 1
 var score := 0
 var best := 0
 var board: Array[Dictionary] = []  # {name, score, level}, highest score first
+var cheated := false  # the Konami code was used in this run, which keeps it offline
+var _pushed_off := {}  # the entry the newest run pushed off the board
 
 
 ## Tests set the "progress_path" meta, so they leave the real file alone.
@@ -41,6 +43,7 @@ func _init() -> void:
 	level = maxi(_number(file, "level", 1), 1)
 	score = maxi(_number(file, "score", 0), 0)
 	best = maxi(_number(file, "best", 0), 0)
+	cheated = file.get_value("run", "cheated", false) == true
 	var stored: Variant = file.get_value("run", "board", [])
 	if stored is Array:
 		for entry: Variant in stored:
@@ -55,6 +58,7 @@ func save() -> void:
 	file.set_value("run", "score", score)
 	file.set_value("run", "best", best)
 	file.set_value("run", "board", Array(board))
+	file.set_value("run", "cheated", cheated)
 	file.save(path())
 
 
@@ -76,6 +80,7 @@ func die() -> int:
 func new_run() -> void:
 	level = 1
 	score = 0
+	cheated = false
 	save()
 
 
@@ -85,8 +90,15 @@ func rename(rank: int, new_name: String) -> void:
 	save()
 
 
-# TODO: online scoreboard. New entries are added here; sending them to a server
-# needs its own change (server, cheat protection, player privacy).
+## The player does not want this run recorded. The best score stays.
+func forget(rank: int) -> void:
+	board.remove_at(rank)
+	if not _pushed_off.is_empty():
+		board.append(_pushed_off)
+		_pushed_off = {}
+	save()
+
+
 func _add_to_board(points: int, at_level: int) -> int:
 	if points <= 0:
 		return -1
@@ -96,8 +108,9 @@ func _add_to_board(points: int, at_level: int) -> int:
 	if rank >= BOARD_SIZE:
 		return -1
 	board.insert(rank, {"name": DEFAULT_NAME, "score": points, "level": at_level})
+	_pushed_off = {}
 	if board.size() > BOARD_SIZE:
-		board.resize(BOARD_SIZE)
+		_pushed_off = board.pop_back()
 	return rank
 
 

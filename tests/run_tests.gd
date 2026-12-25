@@ -23,6 +23,7 @@ func _run() -> void:
 	Engine.set_meta("settings_path", "user://test_settings.cfg")
 	DirAccess.remove_absolute("user://test_settings.cfg")
 	Engine.set_meta("progress_path", "user://test_progress.cfg")
+	Engine.set_meta("online_url", "")  # tests never use the network
 	var args := OS.get_cmdline_user_args()
 	var only := ""
 	for a in args:
@@ -45,6 +46,8 @@ func _run() -> void:
 			if not name.begins_with("test_"):
 				continue
 			DirAccess.remove_absolute("user://test_progress.cfg")  # every test starts at level 1
+			Engine.set_meta("online_url", "")
+			Engine.remove_meta("online_transport")
 			var case = script.new()
 			case.tree = self
 			var errors_before := _errors.count

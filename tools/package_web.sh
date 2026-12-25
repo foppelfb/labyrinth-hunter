@@ -1,13 +1,14 @@
 #!/bin/sh
 # Builds a release web export and packs it for upload.
-#   tools/package_web.sh            -> dist/labyrinth-hunter-web-YYYYMMDD.zip
+#   tools/package_web.sh            -> dist/labyrinth-hunter-web-VERSION-YYYYMMDD.zip
 # Set GODOT to use another Godot binary.
 set -eu
 cd "$(dirname "$0")/.."
 GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
 STAMP="$(date +%Y%m%d)"
-OUT="dist/labyrinth-hunter-web-$STAMP"
+OUT="dist/labyrinth-hunter-web-$(cat VERSION)-$STAMP"
 
+"$GODOT" --headless --path . -s res://tools/stamp_version.gd >/dev/null || { echo "bad VERSION file"; exit 1; }
 echo "1/4 running tests"
 "$GODOT" --headless --path . --import >/dev/null 2>&1
 "$GODOT" --headless --path . -s res://tests/run_tests.gd 2>&1 | grep -E 'FAIL|tests,' || true
@@ -23,7 +24,7 @@ echo "3/4 checking"
 for f in index.html index.js index.wasm index.pck; do
   [ -s "build/web/$f" ] || { echo "missing build/web/$f"; exit 1; }
 done
-if strings build/web/index.pck | grep -qE '^res://(tests|openspec|models/originals|daysky)'; then
+if strings build/web/index.pck | grep -qE '^res://(tests|openspec|server|models/originals|daysky)'; then
   echo "export contains development files"; exit 1
 fi
 

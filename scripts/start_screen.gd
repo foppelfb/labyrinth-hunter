@@ -6,6 +6,7 @@ signal start_pressed
 
 const Progress := preload("res://scripts/progress.gd")
 const Scoreboard := preload("res://scripts/scoreboard.gd")
+const OnlineBoard := preload("res://scripts/online_board.gd")
 
 ## Seconds each page stays up.
 const DIRECTIONS_TIME := 20.0
@@ -13,11 +14,11 @@ const BOARD_TIME := 8.0
 
 const TEXT := """[center][font_size=34][b]LABYRINTH HUNTER[/b][/font_size][/center]
 You wake at one end of a huge labyrinth. The only way out is at the far end, and a [b]Giant[/b] is waiting there.
-The walls are too high for you to see over, but he is taller than they are, so you can see him coming, and he can see you. He also hear you when you run and smell where you are. If he catches you, you are stomped to death.
+The walls are too high for you to see over, but he is taller than they are, so you can see him coming, and he can see you. He also hears you when you run and smells where you are. If he catches you, you are stomped to death.
 Find the exit before he finds you.
 [font_size=8] [/font_size]
 [b]Levels and points[/b]
-A level is worth 1000 points. You lose 25 every 10 seconds you stay in the maze and each door or beacon cost 100; what is left when you escape is added to your score. Mazes grow and more Giants join. If you die, you start again at level 1.
+A level is worth 1000 points. You lose 25 every 10 seconds you stay in the maze and each door or beacon costs 100; what is left when you escape is added to your score. Mazes grow and more Giants join. If you die, you start again at level 1.
 [font_size=8] [/font_size]
 [b]Moving[/b]
 [b]W A S D[/b] or the arrow keys to walk, the [b]mouse[/b] to look. Hold [b]Shift[/b] to run: you outrun him, but running is loud. Standing still is silent.
@@ -32,8 +33,12 @@ Press [b]Q[/b] to light a beacon over the exit for a few seconds (3 per level).
 """
 
 var _button := Button.new()
+var _version := Label.new()
 var _text := RichTextLabel.new()
 var _board := VBoxContainer.new()
+var _table := GridContainer.new()
+var _source := Label.new()  # whose board is in the table
+var _none := Label.new()
 var _shown := 0.0  # how long the current page has been up
 
 
@@ -75,7 +80,7 @@ func _ready() -> void:
 	_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pages.add_child(_text)
 	pages.add_child(_board)
-	_fill_board()
+	_build_board()
 	_show_board(false)
 	_button.text = "Start  (Enter)"
 	_button.custom_minimum_size = Vector2(0, 44)
@@ -83,6 +88,13 @@ func _ready() -> void:
 	_button.focus_mode = Control.FOCUS_NONE  # Enter and Space are handled by the game
 	_button.pressed.connect(func(): start_pressed.emit())
 	column.add_child(_button)
+	# VERSION is packed into builds by the export presets' include filter.
+	_version.text = "Version " + FileAccess.get_file_as_string("res://VERSION").strip_edges()
+	_version.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_version.add_theme_font_size_override("font_size", 14)
+	_version.add_theme_color_override("font_color", Color(0.65, 0.65, 0.7))
+	column.add_child(_version)
+	OnlineBoard.fetch(self, _show_online)
 
 
 func _process(delta: float) -> void:
@@ -100,25 +112,38 @@ func _show_board(shown: bool) -> void:
 	_text.modulate.a = 0.0 if shown else 1.0
 
 
-func _fill_board() -> void:
+func _build_board() -> void:
 	_board.alignment = BoxContainer.ALIGNMENT_CENTER
 	_board.add_theme_constant_override("separation", 20)
-	var entries: Array = Progress.new().board
 	var title := Label.new()
 	title.text = "LEADERBOARD"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 34)
 	title.add_theme_color_override("font_color", Color(1.0, 0.8, 0.2))
 	_board.add_child(title)
-	if entries.is_empty():
-		var none := Label.new()
-		none.text = "No scores yet. Escape a maze to get on the board."
-		none.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_board.add_child(none)
-		return
-	var table := GridContainer.new()
-	table.columns = 4
-	table.add_theme_constant_override("h_separation", 48)
-	table.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_board.add_child(table)
-	Scoreboard.fill_table(table, entries)
+	_source.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_source.visible = OnlineBoard.url() != ""
+	_board.add_child(_source)
+	_none.text = "No scores yet. Escape a maze to get on the board."
+	_none.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_board.add_child(_none)
+	_table.columns = 4
+	_table.add_theme_constant_override("h_separation", 48)
+	_table.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_board.add_child(_table)
+	_fill_board(Progress.new().board, "This computer")
+
+
+func _fill_board(entries: Array, source: String) -> void:
+	_source.text = source
+	_none.visible = entries.is_empty()
+	_table.visible = not entries.is_empty()
+	if not entries.is_empty():
+		Scoreboard.fill_table(_table, entries)
+
+
+func _show_online(answer: Dictionary) -> void:
+	if answer.is_empty():
+		_source.text = "This computer (the online leaderboard could not be reached)"
+	else:
+		_fill_board(answer.entries, "Online leaderboard")

@@ -63,6 +63,17 @@ func test_start_screen_takes_turns_with_the_leaderboard() -> void:
 	GameScript.seen_start = true
 
 
+func test_version_is_shown_on_both_screens() -> void:
+	var version := FileAccess.get_file_as_string("res://VERSION").strip_edges()
+	var screen = load("res://scripts/start_screen.gd").new()
+	tree.root.add_child(screen)
+	check(screen._version.text == "Version " + version, "start screen says '%s'" % screen._version.text)
+	var expected: Image = load("res://tools/stamp_version.gd").stamped(version)
+	var splash := Image.load_from_file(ProjectSettings.globalize_path("res://splash.png"))
+	splash.convert(Image.FORMAT_RGBA8)
+	check(splash.get_data() == expected.get_data(), "splash.png is stale: run tools/stamp_version.gd")
+
+
 func test_start_screen_explains_the_game() -> void:
 	var text: String = load("res://scripts/start_screen.gd").TEXT
 	for word in ["Giant", "exit", "W A S D", "Shift", "[b]E[/b]", "archway", "outer wall", "Q"]:
